@@ -4,13 +4,13 @@
 #include <string>
 #include <cstring>
 
-SH_DECL_HOOK3_void(IServerGameDLL, GameFrame, SH_NOATTRIB, 0, bool, bool, bool);
-
 FixMotd g_FixMotd;
 PLUGIN_EXPOSE(FixMotd, g_FixMotd);
 
-ISource2Server* g_pSource2Server = nullptr;
-INetworkStringTableContainer* g_pNetworkStringTableServer = nullptr;
+FixMotd::FixMotd() :
+	m_GameFrame(&ISource2Server::GameFrame, this, nullptr, &FixMotd::Hook_GameFrame)
+{
+}
 
 bool FixMotd::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxlen, bool late)
 {
@@ -21,7 +21,7 @@ bool FixMotd::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxlen, bool 
 	GET_V_IFACE_ANY(GetServerFactory, g_pSource2Server, ISource2Server, SOURCE2SERVER_INTERFACE_VERSION);
 
 	g_SMAPI->AddListener(this, this);
-	SH_ADD_HOOK(IServerGameDLL, GameFrame, g_pSource2Server, SH_MEMBER(this, &FixMotd::Hook_GameFrame), true);
+	m_GameFrame.Add(g_pSource2Server);
 
 	if (late)
 	{
@@ -33,7 +33,7 @@ bool FixMotd::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxlen, bool 
 
 bool FixMotd::Unload(char *error, size_t maxlen)
 {
-	SH_REMOVE_HOOK(IServerGameDLL, GameFrame, g_pSource2Server, SH_MEMBER(this, &FixMotd::Hook_GameFrame), true);
+	m_GameFrame.Remove(g_pSource2Server);
 	ConVar_Unregister();
 	return true;
 }
@@ -42,13 +42,14 @@ void FixMotd::AllPluginsLoaded()
 {
 }
 
-void FixMotd::Hook_GameFrame(bool simulating, bool bFirstTick, bool bLastTick)
+KHook::Return<void> FixMotd::Hook_GameFrame(ISource2Server*, bool simulating, bool bFirstTick, bool bLastTick)
 {
-	if (!m_bPendingMotdUpdate)
-		return;
-
-	m_bPendingMotdUpdate = false;
-	UpdateMotdTable();
+	if (m_bPendingMotdUpdate)
+	{
+		m_bPendingMotdUpdate = false;
+		UpdateMotdTable();
+	}
+	return { KHook::Action::Ignore };
 }
 
 bool FixMotd::IsValidUrl(const std::string& url)

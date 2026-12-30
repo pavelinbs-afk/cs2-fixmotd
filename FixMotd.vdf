@@ -1,0 +1,5 @@
+"Metamod Plugin"
+{
+	"alias"	"FixMotd"
+	"file"	"addons/FixMotd/FixMotd"
+}
